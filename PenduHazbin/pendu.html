@@ -2,10 +2,39 @@
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pendu Hazbin — Espace Jeux</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pendu.css"><script type="module" src="pendu.js"></script></head>
 <body class="pendu"><header><div class="shell top"><a class="brand" href="./">Espace Jeux</a><a class="quiet" href="./#compte">Compte joueur</a></div></header>
-<main class="shell"><section class="hotel"><div class="sign" aria-hidden="true">H<span>✦</span></div><div><h1>Pendu <strong>Hazbin</strong></h1><p>Trouve le mot avant huit erreurs. En duo, devinez une lettre chacun à votre tour.</p></div></section>
-<div class="pendu-layout"><section class="panel stage"><div class="stage-head"><h2 id="theme">Partie solo</h2><strong id="remaining"></strong></div><div class="word" id="word" aria-label="Mot à deviner"></div><p id="notice" role="status"></p><div id="letters" class="letters" aria-label="Clavier"></div></section>
+<main class="shell"><section class="hotel"><img class="hotel-logo" src="hazbin-logo.webp" alt=""><img class="hotel-character" src="hazbin-alastor.png" alt=""><div class="hotel-copy"><h1>Pendu <strong>Hazbin</strong></h1><p>Trouve le mot avant huit erreurs. En duo, devinez une lettre chacun à votre tour.</p></div></section>
+<div class="pendu-layout"><section class="panel stage"><div class="stage-head"><h2 id="theme">Partie solo</h2><strong id="remaining"></strong></div><div class="round-layout"><figure class="gallows" aria-label="Dessin du pendu"><svg viewBox="0 0 200 250" aria-hidden="true" focusable="false">
+                    <line x1="20" y1="230" x2="180" y2="230" class="gallows-part" />
+                    <line x1="60" y1="230" x2="60" y2="20" class="gallows-part" />
+                    <line x1="60" y1="20" x2="140" y2="20" class="gallows-part" />
+                    <line x1="140" y1="20" x2="140" y2="50" stroke="#ffd700" stroke-width="3" />
+
+                    <g id="hangman-figure">
+                        <!-- 1. Tête -->
+                        <g class="hangman-part">
+                            <circle cx="140" cy="70" r="20" fill="#fce8f3" stroke="#ffd700" stroke-width="2" />
+                            <circle cx="140" cy="70" r="25" fill="none" stroke="#ffd700" stroke-width="2" stroke-dasharray="4" /> <!-- Halo -->
+                            <line x1="130" y1="60" x2="150" y2="80" stroke="#000000" stroke-width="3" />
+                            <line x1="150" y1="60" x2="130" y2="80" stroke="#000000" stroke-width="3" />
+                        </g>
+                        <!-- 2. Corps -->
+                        <line x1="140" y1="90" x2="140" y2="150" class="hangman-part" stroke="#fce8f3" stroke-width="4" />
+                        <!-- 3. Aile G -->
+                        <path d="M130 100 Q 95 100 105 70 Q 95 120 130 120 Z" class="hangman-part" stroke="#fff" fill="#fff"/>
+                        <!-- 4. Aile D -->
+                        <path d="M150 100 Q 185 100 175 70 Q 185 120 150 120 Z" class="hangman-part" stroke="#fff" fill="#fff"/>
+                        <!-- 5. Bras G -->
+                        <line x1="140" y1="100" x2="110" y2="130" class="hangman-part" stroke="#fce8f3" stroke-width="3" />
+                        <!-- 6. Bras D -->
+                        <line x1="140" y1="100" x2="170" y2="130" class="hangman-part" stroke="#fce8f3" stroke-width="3" />
+                        <!-- 7. Jambe G -->
+                        <line x1="140" y1="150" x2="120" y2="190" class="hangman-part" stroke="#fce8f3" stroke-width="3" />
+                        <!-- 8. Jambe D -->
+                        <line x1="140" y1="150" x2="160" y2="190" class="hangman-part" stroke="#fce8f3" stroke-width="3" />
+                    </g>
+                </svg></figure><div><div class="word" id="word" aria-label="Mot à deviner"></div><p id="notice" role="status"></p><div id="letters" class="letters" aria-label="Clavier"></div></div></div></section>
 <aside class="panel settings"><h2>Mode de jeu</h2><div class="modes"><button id="solo" aria-pressed="true">Solo</button><button id="duo" aria-pressed="false">Duo en ligne</button></div>
-<div id="setup"><label for="category">Catégorie</label><select id="category"></select><button id="start" class="primary">Nouvelle partie</button></div>
+<div id="setup"><fieldset><legend>Difficulté</legend><div class="difficulty-options"><label><input type="radio" name="difficulty" value="easy" checked> Facile</label><label><input type="radio" name="difficulty" value="hard"> Difficile</label></div></fieldset><div id="categoryField"><label for="category">Catégorie</label><select id="category"></select></div><p id="difficultyHint">Choisis la catégorie du mot.</p><button id="start" class="primary">Nouvelle partie</button></div>
 <div id="lobby" hidden><form id="joinForm"><label for="code">Code du salon</label><div class="join"><input id="code" maxlength="12" autocomplete="off"><button type="submit" class="quiet">Rejoindre</button></div></form></div>
 <div id="room" hidden><p id="roomLabel"></p><button id="invite" class="primary">Copier l’invitation</button><button id="leave" class="quiet">Quitter le salon</button></div>
 <p id="network" role="status"></p></aside></div></main></body></html>

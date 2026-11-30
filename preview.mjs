@@ -3,6 +3,15 @@ import { readFile } from 'node:fs/promises';
 import './build.mjs';
 
 const files = {
+  '/poke-theme.css': ['poke-theme.css', 'text/css'],
+  '/route-kanto.jpg': ['route-kanto.jpg', 'image/jpeg'],
+  '/sprite-evoli.png': ['sprite-evoli.png', 'image/png'],
+  '/sprite-pikachu.png': ['sprite-pikachu.png', 'image/png'],
+  '/sprite-bulbizarre.png': ['sprite-bulbizarre.png', 'image/png'],
+  '/hazbin-alastor.png': ['hazbin-alastor.png', 'image/png'],
+  '/hazbin-background.jpg': ['hazbin-background.jpg', 'image/jpeg'],
+  '/hazbin-logo.webp': ['hazbin-logo.webp', 'image/webp'],
+
   '/pendu': ['pendu.html', 'text/html'],
   '/pendu.html': ['pendu.html', 'text/html'],
   '/pendu.css': ['pendu.css', 'text/css'],
@@ -33,7 +42,7 @@ createServer(async (request, response) => {
   }
   try {
     const body = await readFile(new URL(`./dist/${file[0]}`, import.meta.url));
-    response.writeHead(200, {'Content-Type': `${file[1]}; charset=utf-8`}).end(body);
+    response.writeHead(200, {'Content-Type': file[1]}).end(body);
   } catch {
     response.writeHead(500).end();
   }
