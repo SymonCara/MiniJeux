@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 
 const files = {
   '/': ['index.html', 'text/html'],
+  '/pokegrille.html': ['pokegrille.html', 'text/html'],
+  '/hub.css': ['hub.css', 'text/css'],
+  '/hub.js': ['hub.js', 'text/javascript'],
+  '/account.js': ['account.js', 'text/javascript'],
   '/style.css': ['style.css', 'text/css'],
   '/app.js': ['app.js', 'text/javascript'],
   '/game.js': ['game.js', 'text/javascript'],

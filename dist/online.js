@@ -1,23 +1,12 @@
-import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
-import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import { signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
-import { firebaseConfig } from './firebase-config.js';
+import { auth, firebaseApp } from './account.js';
 import { seedForRoom } from './game.js';
 
 export async function connect() {
-  let config = firebaseConfig;
-  if (!config.apiKey) {
-    const response = await fetch('/__/firebase/init.json').catch(() => null);
-    if (response?.ok) config = await response.json().catch(() => firebaseConfig);
-  }
-  if (!config.apiKey || config.projectId !== 'pokemorpion') {
-    throw new Error('Le duel attend la configuration Web Firebase du projet pokemorpion.');
-  }
-  const app = initializeApp(config);
-  const auth = getAuth(app);
   await auth.authStateReady();
   const user = auth.currentUser ?? (await signInAnonymously(auth)).user;
-  const db = getFirestore(app);
+  const db = getFirestore(firebaseApp);
   const roomRef = code => doc(db, 'artifacts', 'pokegrid-v5', 'rooms', code);
 
   return {
