@@ -1,32 +1,23 @@
 import { alphabet, answerFor, round, randomSeed } from './pendu-game.js';
 
 const $ = id => document.getElementById(id);
-let words, solo, room, code, stop, online;
-let duo = false;
+const params = new URLSearchParams(location.search);
+const code = params.get('salon')?.trim().toUpperCase();
+const duo = Boolean(code);
+let words, solo, room, online;
 let busy = false;
 
-function categoryChoice() {
-  const difficult = document.querySelector('input[name=difficulty]:checked').value === 'hard';
-  return difficult ? -1 : Number($('category').value);
-}
-
 function soloGame() {
-  solo = {category:categoryChoice(), seed:randomSeed(), guesses:''};
+  const requested = Number(params.get('categorie'));
+  const category = Number.isInteger(requested) && requested >= -1 && requested < Object.keys(words).length ? requested : 0;
+  solo = {category, seed:randomSeed(), guesses:''};
 }
 
 function render() {
-  const difficult = categoryChoice() === -1;
-  $('categoryField').hidden = difficult;
-  $('difficultyHint').textContent = difficult ? 'La catégorie est tirée au hasard et reste cachée.' : 'Choisis la catégorie du mot.';
-  $('solo').setAttribute('aria-pressed', !duo);
-  $('duo').setAttribute('aria-pressed', duo);
-  $('setup').hidden = Boolean(code);
-  $('lobby').hidden = !duo || Boolean(code);
   $('room').hidden = !code;
   $('roomLabel').textContent = code ? 'Salon ' + code : '';
-  $('start').textContent = duo ? 'Créer un salon' : 'Nouvelle partie';
-  $('start').disabled = $('leave').disabled = busy;
-  $('joinForm').querySelector('button').disabled = busy;
+  $('replay').hidden = duo;
+  $('replay').disabled = busy;
 
   const game = duo ? room : solo;
   const word = $('word');
@@ -37,7 +28,7 @@ function render() {
   $('remaining').textContent = '';
   document.querySelectorAll('.hangman-part').forEach(part => part.classList.remove('visible'));
   if (!game) {
-    $('notice').textContent = duo ? 'Crée ou rejoins un salon.' : '';
+    $('notice').textContent = duo ? 'Connexion au salon…' : '';
     return;
   }
   const answer = answerFor(words, game.category, game.seed);
@@ -91,60 +82,32 @@ function guess(letter) {
   render();
 }
 
-function setRoom(next) {
-  code = next;
-  const url = new URL(location.href);
-  if (next) url.searchParams.set('salon', next);
-  else url.searchParams.delete('salon');
-  history.replaceState(null, '', url);
-}
-
-function leave() {
-  stop?.();
-  room = null;
-  setRoom(null);
-  $('network').textContent = '';
-}
-
-async function enter(create) {
-  const input = $('code').value.trim().toUpperCase();
-  if (!create && !/^[A-HJ-NP-Z2-9]{12}$/.test(input)) {
-    $('network').textContent = 'Entre un code de salon de 12 caractères.';
-    return;
-  }
-  await act(async () => {
-    if (!online) online = await (await import('./pendu-online.js')).connect();
-    const next = create ? await online.create(categoryChoice()) : input;
-    if (!create) await online.join(next);
-    setRoom(next);
-    stop = online.watch(next, data => {
-      if (code !== next) return;
-      room = data;
-      render();
-    }, () => { $('network').textContent = 'La connexion au salon a été interrompue.'; });
-  });
-}
-
 try {
   const response = await fetch('./pendu-words.json');
   if (!response.ok) throw new Error();
   words = await response.json();
-  Object.keys(words).forEach((label, index) => $('category').add(new Option(label,index)));
+  $('modeTitle').textContent = duo ? 'Duo en ligne' : 'Partie solo';
+  if (duo) $('back').href = './pendu.html?mode=duo';
   soloGame();
-  const invitation = new URLSearchParams(location.search).get('salon');
-  if (invitation) { duo = true; $('code').value = invitation; }
-  $('solo').onclick = () => { if (!busy) { leave(); duo=false; render(); } };
-  $('duo').onclick = () => { duo=true; render(); };
-  $('start').onclick = () => { if (duo) enter(true); else { soloGame(); render(); } };
-  $('joinForm').onsubmit = event => { event.preventDefault(); enter(false); };
-  $('leave').onclick = () => { leave(); render(); };
+  $('replay').onclick = () => { soloGame(); render(); };
   $('invite').onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.href);
       $('network').textContent = 'Invitation copiée.';
     } catch { $('network').textContent = 'Partage le code '+code+'.'; }
   };
-  document.querySelectorAll('input[name=difficulty]').forEach(input => input.addEventListener('change', render));
+  if (duo) {
+    await act(async () => {
+      if (!/^[A-HJ-NP-Z2-9]{12}$/.test(code)) throw new Error('Code de salon invalide.');
+      online = await (await import('./pendu-online.js')).connect();
+      await online.join(code);
+      const stop = online.watch(code, data => {
+        room = data;
+        render();
+      }, () => { $('network').textContent = 'La connexion au salon a été interrompue.'; });
+      window.addEventListener('pagehide', event => { if (!event.persisted) stop(); }, {once:true});
+    });
+  }
   document.addEventListener('keydown', event => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.target.matches('input,select,textarea')) return;
     if (/^[A-Z]$/i.test(event.key)) guess(event.key.toUpperCase());

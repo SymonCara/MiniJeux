@@ -3,6 +3,9 @@ import { readFile } from 'node:fs/promises';
 import './build.mjs';
 
 const files = {
+  '/pendu-partie.html': ['pendu-partie.html', 'text/html'],
+  '/pendu-salon.js': ['pendu-salon.js', 'text/javascript'],
+
   '/poke-theme.css': ['poke-theme.css', 'text/css'],
   '/route-kanto.jpg': ['route-kanto.jpg', 'image/jpeg'],
   '/sprite-evoli.png': ['sprite-evoli.png', 'image/png'],
