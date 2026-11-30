@@ -15,6 +15,18 @@ function make(tag, className, content) {
   return element;
 }
 
+function pokemonSprite(pokemon) {
+  const image = document.createElement('img');
+  image.className = 'pokemon-sprite';
+  image.alt = '';
+  image.width = 56;
+  image.height = 56;
+  image.decoding = 'async';
+  image.addEventListener('error', () => { image.hidden = true; }, { once: true });
+  image.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokemon[0]}.png`;
+  return image;
+}
+
 function freshBoard() {
   solo.board = createBoard(newSeed(), catalog);
   solo.filled = Array(9).fill(null);
@@ -74,7 +86,7 @@ function render() {
       if (entry) {
         cell.classList.add('filled');
         if (entry.player === 1) cell.classList.add('player2');
-        cell.append(make('small', '', `N° ${entry.pokemon[0]}`), document.createTextNode(entry.pokemon[1]));
+        cell.append(pokemonSprite(entry.pokemon), make('span', '', entry.pokemon[1]));
         cell.setAttribute('aria-label', `${criteria} · ${entry.pokemon[1]}`);
       } else {
         const plus = make('span', 'plus', '+');
@@ -130,8 +142,8 @@ function updateResults() {
     return;
   }
   for (const pokemon of matches.slice(0, 14)) {
-    const choice = make('button', 'quiet result', pokemon[1]);
-    choice.append(make('small', '', `N° ${pokemon[0]}`));
+    const choice = make('button', 'quiet result', '');
+    choice.append(pokemonSprite(pokemon), make('span', '', pokemon[1]), make('small', '', `N° ${pokemon[0]}`));
     choice.addEventListener('click', () => submit(pokemon));
     results.append(choice);
   }
