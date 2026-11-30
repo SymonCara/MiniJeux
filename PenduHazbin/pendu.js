@@ -1,3 +1,4 @@
+import { recordResult } from './score-result.js';
 import { alphabet, answerFor, round, randomSeed } from './pendu-game.js';
 
 const $ = id => document.getElementById(id);
@@ -16,7 +17,7 @@ function soloGame() {
 function render() {
   $('room').hidden = !code;
   $('roomLabel').textContent = code ? 'Salon ' + code : '';
-  $('replay').hidden = duo;
+  $('replay').hidden = true;
   $('replay').disabled = busy;
 
   const game = duo ? room : solo;
@@ -35,6 +36,14 @@ function render() {
   const {errors, won, ended} = round(answer, game.guesses);
   document.querySelectorAll('.hangman-part').forEach((part, index) => part.classList.toggle('visible', index < errors));
   const waiting = duo && !game.guest;
+  $('replay').hidden = !ended || waiting;
+  if (ended && !waiting) {
+    const player = duo && game.guest === online.uid ? 1 : 0;
+    const points = [...game.guesses].filter((letter, index) =>
+      answer.includes(letter) && (!duo || index % 2 === player)
+    ).length;
+    recordResult('pendu-hazbin', duo ? code : game, points, online?.uid);
+  }
   const myTurn = !duo || online.uid === (game.guesses.length % 2 ? game.guest : game.host);
   $('theme').textContent = game.category < 0 ? 'Difficile · Catégorie cachée' : Object.keys(words)[game.category];
   $('remaining').textContent = Math.max(0, 8-errors) + ' erreurs restantes';
@@ -89,7 +98,10 @@ try {
   $('modeTitle').textContent = duo ? 'Duo en ligne' : 'Partie solo';
   if (duo) $('back').href = './pendu.html?mode=duo';
   soloGame();
-  $('replay').onclick = () => { soloGame(); render(); };
+  $('replay').onclick = () => {
+    if (duo) location.assign($('back').href);
+    else { soloGame(); render(); }
+  };
   $('invite').onclick = async () => {
     try {
       await navigator.clipboard.writeText(location.href);

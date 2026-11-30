@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pendu Hazbin — Salon</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pendu.css"><script type="module" src="pendu-salon.js"></script></head>
-<body class="pendu"><header><div class="shell top"><a class="brand" href="./">Espace Jeux</a><a class="quiet" href="./#compte">Compte joueur</a></div></header>
+<title>Pendu Hazbin — Salon</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pendu.css"><script type="module" src="pendu-salon.js"></script><script type="module" src="leaderboard-view.js"></script></head>
+<body class="pendu"><header><div class="shell top"><div class="game-nav"><a class="quiet home-link" href="./" aria-label="Accueil d&rsquo;Espace Jeux" title="Accueil d&rsquo;Espace Jeux"><span aria-hidden="true">⌂</span></a><a class="brand" href="./">Espace Jeux</a></div><a class="quiet" href="./#compte">Compte joueur</a></div></header>
 <main class="shell">
 <section class="hotel"><img class="hotel-logo" src="hazbin-logo.webp" alt=""><img class="hotel-character" src="hazbin-alastor.png" alt=""><div class="hotel-copy"><h1>Pendu <strong>Hazbin</strong></h1><p>Trouve le mot avant huit erreurs.</p></div></section>
 <div class="pendu-layout"><section class="panel settings"><h2>Nouvelle partie</h2>
@@ -9,4 +9,4 @@
 <div id="setup"><fieldset><legend>Difficulté</legend><div class="difficulty-options"><label><input id="easy" type="radio" name="difficulty" checked> Facile</label><label><input id="hard" type="radio" name="difficulty"> Difficile</label></div></fieldset><div id="categoryField"><label for="category">Catégorie</label><select id="category"></select></div><p>En Difficile, la catégorie est tirée au hasard et reste cachée.</p><button id="start" type="button" class="primary" disabled>Jouer en solo</button></div>
 <form id="joinForm" hidden><label for="code">Code du salon</label><div class="join"><input id="code" maxlength="12" autocomplete="off" required><button type="submit" class="quiet">Rejoindre</button></div></form><p id="network" role="status"></p></section>
 <aside class="panel"><h2>Comment jouer</h2><p>Propose une lettre à la fois. Chaque erreur ajoute une partie au dessin du pendu.</p><p>En duo, partage l’invitation et devinez le même mot chacun à votre tour.</p></aside></div>
-</main></body></html>
+<section class="panel leaderboard" data-leaderboard="pendu-hazbin"><h2>Classement</h2><p>Meilleur score en une partie. Une bonne lettre vaut un point. Seuls les comptes joueurs sont classés.</p><ol aria-label="Meilleurs scores"></ol><p role="status">Chargement du classement…</p></section></main></body></html>

@@ -1,3 +1,4 @@
+import { recordResult } from './score-result.js';
 import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canPlace, replay, solveBoard } from './game.js';
 
 const $ = id => document.getElementById(id);
@@ -91,6 +92,11 @@ function render() {
     ? 'Correction possible. Certaines réponses validées ont été remplacées pour compléter la grille.'
     : 'Correction. Les réponses manquantes sont indiquées en violet.';
   const total = filled.filter(Boolean).length;
+  if (online && room?.guest && (duel.finished || abandoned) && !pending) {
+    recordResult('pokegrid-v5', code, duel.scores[player], firebase.uid);
+  } else if (!online && (total === 9 || lost)) {
+    recordResult('pokegrid-v5', board, total);
+  }
   const grid = $('board');
   const focusedCell = grid.contains(document.activeElement) ? document.activeElement.dataset.cell : null;
   grid.replaceChildren(make('div', 'corner', 'Critères'));

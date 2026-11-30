@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import './build.mjs';
 
 const files = {
+  '/leaderboard.js': ['leaderboard.js', 'text/javascript'],
+  '/leaderboard-view.js': ['leaderboard-view.js', 'text/javascript'],
+  '/score-result.js': ['score-result.js', 'text/javascript'],
+
   '/pendu-partie.html': ['pendu-partie.html', 'text/html'],
   '/pendu-salon.js': ['pendu-salon.js', 'text/javascript'],
 

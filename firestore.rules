@@ -6,7 +6,28 @@ service cloud.firestore {
       allow read, write: if true;
     }
     match /{collection}/{document}/{nested}/{path=**} {
-      allow read, write: if collection != 'artifacts' || !(document in ['pokegrid-v5', 'pendu-hazbin']) || nested != 'rooms';
+      allow read, write: if collection != 'artifacts' || !(document in ['pokegrid-v5', 'pendu-hazbin']) || !(nested in ['rooms', 'leaderboard']);
+    }
+
+    match /artifacts/{game}/leaderboard/{uid} {
+      function knownGame() {
+        return game in ['pokegrid-v5', 'pendu-hazbin'];
+      }
+
+      function validScore() {
+        let score = request.resource.data;
+        return knownGame() && request.auth != null && request.auth.uid == uid
+          && request.auth.token.firebase.sign_in_provider == 'password'
+          && score.keys().hasOnly(['pseudo', 'points'])
+          && score.pseudo is string && score.pseudo.matches('^[a-z0-9_-]{3,24}$')
+          && request.auth.token.email == score.pseudo + '@pokemorpion.invalid'
+          && score.points is int && score.points >= 1
+          && score.points <= (game == 'pokegrid-v5' ? 9 : 26);
+      }
+
+      allow read: if knownGame();
+      allow create: if validScore();
+      allow update: if validScore() && request.resource.data.points > resource.data.points;
     }
 
     match /artifacts/pendu-hazbin/rooms/{code} {
