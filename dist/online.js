@@ -14,7 +14,7 @@ export async function connect() {
     async create() {
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => alphabet[byte & 31]).join('');
-      const seed = seedForRoom(code);
+      const seed = seedForRoom(code, 2);
       const room = roomRef(code);
       await runTransaction(db, async transaction => {
         if ((await transaction.get(room)).exists()) throw new Error('Ce code existe déjà. Réessaie.');
@@ -37,11 +37,23 @@ export async function connect() {
         if (snapshot.exists() && !snapshot.metadata.hasPendingWrites) change(snapshot.data());
       }, error);
     },
+    async abandon(code) {
+      const room = roomRef(code);
+      await runTransaction(db, async transaction => {
+        const current = (await transaction.get(room)).data();
+        if (!current?.guest || ![current.host, current.guest].includes(user.uid)) {
+          throw new Error('Il faut deux joueurs pour abandonner le duel.');
+        }
+        if (Object.keys(current.moves).length >= 18) throw new Error('Ce duel est terminé.');
+        const vote = current.host === user.uid ? 'hostAbandoned' : 'guestAbandoned';
+        if (!current[vote]) transaction.update(room, { [vote]: true });
+      });
+    },
     async play(code, turn, cell, id) {
       const room = roomRef(code);
       await runTransaction(db, async transaction => {
         const current = (await transaction.get(room)).data();
-        if (!current || !current.guest || Object.keys(current.moves).length !== turn ||
+        if (!current || !current.guest || (current.hostAbandoned && current.guestAbandoned) || Object.keys(current.moves).length !== turn ||
             (turn % 2 === 0 ? current.host : current.guest) !== user.uid || turn >= 18) {
           throw new Error('Le tour a changé. Actualise ton choix.');
         }

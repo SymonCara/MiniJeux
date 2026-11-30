@@ -41,6 +41,7 @@ service cloud.firestore {
         let keys = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
                     '10', '11', '12', '13', '14', '15', '16', '17'];
         return turn < 18 && old.guest != ''
+          && !(old.get('hostAbandoned', false) && old.get('guestAbandoned', false))
           && request.auth.uid == (turn % 2 == 0 ? old.host : old.guest)
           && next.diff(old).affectedKeys().hasOnly(['moves'])
           && next.moves is map && next.moves.size() == turn + 1
@@ -54,9 +55,18 @@ service cloud.firestore {
           && move.id is int && move.id >= 1 && move.id <= 1025;
       }
 
+      function votesToAbandon() {
+        let old = resource.data;
+        let next = request.resource.data;
+        let vote = request.auth.uid == old.host ? 'hostAbandoned' : 'guestAbandoned';
+        return old.guest != '' && member(old) && old.moves.size() < 18
+          && old.get(vote, false) == false && next.get(vote, false) == true
+          && next.diff(old).affectedKeys().hasOnly([vote]);
+      }
+
       allow get: if signedIn() && (resource == null || resource.data.guest == '' || member(resource.data));
       allow create: if signedIn() && validRoom();
-      allow update: if signedIn() && (joins() || addsMove());
+      allow update: if signedIn() && (joins() || addsMove() || votesToAbandon());
     }
   }
 }

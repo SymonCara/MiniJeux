@@ -59,15 +59,33 @@ const criteria = [
   ['3e stade d’évolution', p => p[9] === 3]
 ];
 
-export function seedForRoom(code) {
+const pokedexColors = ['Noir', 'Bleu', 'Marron', 'Gris', 'Vert', 'Rose', 'Violet', 'Rouge', 'Blanc', 'Jaune'];
+// Main visible color of these standard-form shiny sprites.
+const shinyColors = [
+  ['Noir', [6, 384, 612, 658, 770]],
+  ['Bleu', [34, 54, 55, 100, 101, 132, 151, 700]],
+  ['Vert', [41, 42, 31, 66, 67, 68, 95, 114, 128, 141, 149, 183, 196, 212, 216, 217, 234, 279, 465]],
+  ['Rose', [97, 162, 169, 179, 181, 189, 194, 195, 214, 215, 258, 260, 461, 747]],
+  ['Rouge', [130, 649, 693]],
+  ['Jaune', [59, 108, 129, 164, 184, 208, 334, 448, 463]]
+];
+const extendedCriteria = [
+  ...criteria,
+  ...pokedexColors.map((label, index) => [`Couleur · ${label}`, p => p[10] === index + 1]),
+  ...shinyColors.map(([label, ids]) => [`Shiny · ${label}`, p => ids.includes(p[0]), 'shiny']),
+  ['A une forme régionale', p => p[11] === 1],
+  ['Évolution spéciale', p => p[12] === 1]
+];
+
+export function seedForRoom(code, version = 1) {
   // New rooms store a seed derived from their invitation code. Existing rooms
   // use an independently generated seed and keep their original grid.
-  let seed = 2166136261;
+  let seed = version === 1 ? 2166136261 : 0x9e3779b9;
   for (const letter of code) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
   return seed >>> 0;
 }
 
-function hasSolution(cells) {
+function findAssignment(cells) {
   const assignments = new Map();
   function assign(cell, seen) {
     for (const id of cells[cell]) {
@@ -80,10 +98,22 @@ function hasSolution(cells) {
     }
     return false;
   }
-  return cells.every((_, cell) => assign(cell, new Set()));
+  return cells.every((_, cell) => assign(cell, new Set())) ? assignments : null;
 }
 
-export function createBoard(seed, catalog) {
+export function solveBoard(board, catalog, filled) {
+  const cells = board.rows.flatMap(type => board.columns.map(([, matches]) =>
+    catalog.filter(p => p[6].includes(type) && matches(p)).map(p => p[0])
+  ));
+  const fixed = cells.map((ids, index) => filled[index] ? [filled[index].pokemon[0]] : ids);
+  const preserved = findAssignment(fixed);
+  const assignment = preserved ?? findAssignment(cells);
+  const ids = Array(9);
+  for (const [id, cell] of assignment) ids[cell] = id;
+  return { ids, replaced: !preserved };
+}
+
+export function createBoard(seed, catalog, extended = true) {
   let state = seed;
   function shuffle(items) {
     const shuffled = [...items];
@@ -95,7 +125,7 @@ export function createBoard(seed, catalog) {
     return shuffled;
   }
 
-  const columns = shuffle(criteria);
+  const columns = shuffle(extended ? extendedCriteria : criteria);
   const rowTypes = shuffle(types.slice(1).map((_, index) => index + 1));
   const choices = rowTypes.map(type => {
     const available = catalog.filter(p => p[6].includes(type));
@@ -110,7 +140,7 @@ export function createBoard(seed, catalog) {
         const cells = [];
         for (const row of choices) {
           const next = indices.map(index => row.cells[index]);
-          if (!hasSolution([...cells, ...next])) continue;
+          if (!findAssignment([...cells, ...next])) continue;
           rows.push(row.type);
           cells.push(...next);
           if (rows.length === 3) return {rows, columns: indices.map(index => columns[index])};

@@ -1,7 +1,7 @@
-import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, replay } from './game.js';
+import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, replay, solveBoard } from './game.js';
 
 const $ = id => document.getElementById(id);
-const solo = { board: null, filled: Array(9).fill(null), attempts: 0, message: '', error: false };
+const solo = { board: null, filled: Array(9).fill(null), errors: 0, limit: 3, message: '', error: false };
 let mode = 'solo';
 let catalog, byId, firebase, code, room, roomBoard, stopWatching, selected;
 let busy = false;
@@ -15,7 +15,7 @@ function make(tag, className, content) {
   return element;
 }
 
-function pokemonSprite(pokemon) {
+function pokemonSprite(pokemon, shiny = false) {
   const image = document.createElement('img');
   image.className = 'pokemon-sprite';
   image.alt = '';
@@ -23,14 +23,16 @@ function pokemonSprite(pokemon) {
   image.height = 56;
   image.decoding = 'async';
   image.addEventListener('error', () => { image.hidden = true; }, { once: true });
-  image.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${pokemon[0]}.png`;
+  const folder = shiny ? 'shiny' : 'official-artwork';
+  const path = shiny ? folder : `other/${folder}`;
+  image.src = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${path}/${pokemon[0]}.png`;
   return image;
 }
 
 function freshBoard() {
   solo.board = createBoard(newSeed(), catalog);
   solo.filled = Array(9).fill(null);
-  solo.attempts = 0;
+  solo.errors = 0;
   solo.message = '';
   solo.error = false;
 }
@@ -38,7 +40,8 @@ function freshBoard() {
 function currentGame() {
   const board = room ? roomBoard : solo.board;
   const duel = room ? replay(board, Object.values(room.moves), byId) : null;
-  return { board, duel, filled: duel?.filled ?? solo.filled };
+  const abandoned = Boolean(room?.hostAbandoned && room?.guestAbandoned);
+  return { board, duel, abandoned, filled: duel?.filled ?? solo.filled };
 }
 
 function metric(label, value, mine = false) {
@@ -63,9 +66,21 @@ function render() {
   $('scoreTitle').textContent = online ? 'Score du duel' : 'Ta progression';
 
   if (!catalog) return;
-  const { board, duel, filled } = currentGame();
+  const { board, duel, filled, abandoned } = currentGame();
   const player = room?.host === firebase?.uid ? 0 : 1;
-  const active = !busy && (!online || (room?.guest && !duel.finished && duel.turns % 2 === player));
+  const lost = !online && solo.errors >= solo.limit;
+  const active = !busy && !lost && !abandoned && (!online || (room?.guest && !duel.finished && duel.turns % 2 === player));
+  const correction = (lost || abandoned) ? solveBoard(board, catalog, filled) : null;
+  const myVote = player === 0 ? room?.hostAbandoned : room?.guestAbandoned;
+  const otherVote = player === 0 ? room?.guestAbandoned : room?.hostAbandoned;
+  $('soloOptions').hidden = online;
+  $('abandon').hidden = !online || !room?.guest || duel.finished || abandoned;
+  $('abandon').disabled = busy || Boolean(myVote);
+  $('abandon').textContent = myVote ? 'Abandon demandé' : 'Abandonner';
+  $('correction').hidden = !correction;
+  $('correction').textContent = correction?.replaced
+    ? 'Correction possible. Certaines réponses validées ont été remplacées pour compléter la grille.'
+    : 'Correction. Les réponses manquantes sont indiquées en violet.';
   const total = filled.filter(Boolean).length;
   const grid = $('board');
   const focusedCell = grid.contains(document.activeElement) ? document.activeElement.dataset.cell : null;
@@ -77,7 +92,9 @@ function render() {
     grid.append(label);
     for (let column = 0; column < 3; column++) {
       const index = row * 3 + column;
-      const entry = filled[index];
+      const answer = correction && byId.get(correction.ids[index]);
+      const revealed = answer && answer !== filled[index]?.pokemon;
+      const entry = revealed ? {pokemon: answer} : filled[index];
       const cell = make('button', 'cell', '');
       cell.type = 'button';
       cell.dataset.cell = index;
@@ -85,8 +102,9 @@ function render() {
       const criteria = `${types[type]} + ${board.columns[column][0]}`;
       if (entry) {
         cell.classList.add('filled');
-        if (entry.player === 1) cell.classList.add('player2');
-        cell.append(pokemonSprite(entry.pokemon), make('span', '', entry.pokemon[1]));
+        if (revealed) cell.classList.add('revealed');
+        else if (entry.player === 1) cell.classList.add('player2');
+        cell.append(pokemonSprite(entry.pokemon, board.columns[column][2] === 'shiny'), make('span', '', entry.pokemon[1]));
         cell.setAttribute('aria-label', `${criteria} · ${entry.pokemon[1]}`);
       } else {
         const plus = make('span', 'plus', '+');
@@ -113,8 +131,9 @@ function render() {
       scores.forEach((score, index) => metrics.append(metric(`Joueur ${index + 1}${index === player ? ' (toi)' : ''}`, score, index === player)));
       metrics.append(metric('Tours joués', `${turns} / 18`));
       const outcome = scores[0] === scores[1] ? 'Égalité !' : scores[player] > scores[1 - player] ? 'Tu as gagné !' : 'Ton adversaire a gagné.';
-      status = !room.guest ? 'En attente du deuxième joueur.' : finished ? outcome : turns % 2 === player ? 'À toi de jouer.' : 'Au tour de ton adversaire.';
-      if (lastError) status += ` ${lastError}`;
+      status = abandoned ? 'Duel abandonné par les deux joueurs.' : !room.guest ? 'En attente du deuxième joueur.' : finished ? outcome : turns % 2 === player ? 'À toi de jouer.' : 'Au tour de ton adversaire.';
+      if (!abandoned && !finished && (myVote || otherVote)) status += myVote ? ' En attente de l’accord de ton adversaire.' : ' Ton adversaire propose d’abandonner.';
+      if (lastError && !abandoned) status += ` ${lastError}`;
     }
     error = Boolean(duel?.lastError);
   } else {
@@ -123,7 +142,8 @@ function render() {
     const progress = make('span', '', '');
     progress.style.width = `${total / 9 * 100}%`;
     track.append(progress);
-    metrics.append(track, metric('Essais', solo.attempts));
+    metrics.append(track, metric('Erreurs', `${solo.errors} / ${solo.limit}`));
+    if (lost) status = `Partie perdue. ${solo.message}`;
   }
   $('status').textContent = status;
   $('status').dataset.error = error;
@@ -136,6 +156,7 @@ function updateResults() {
   const matches = term ? catalog.filter(p => normalize(p[1]).includes(term) || p[2].includes(term) || String(p[0]) === term) : [];
   matches.sort((a, b) => Number(exact(b)) - Number(exact(a)));
   const results = $('results');
+  const shiny = currentGame().board.columns[selected % 3][2] === 'shiny';
   results.replaceChildren();
   if (!matches.length) {
     results.append(make('p', '', term ? 'Aucun Pokémon trouvé.' : 'Saisis un nom ou un numéro.'));
@@ -143,7 +164,7 @@ function updateResults() {
   }
   for (const pokemon of matches.slice(0, 14)) {
     const choice = make('button', 'quiet result', '');
-    choice.append(pokemonSprite(pokemon), make('span', '', pokemon[1]), make('small', '', `N° ${pokemon[0]}`));
+    choice.append(pokemonSprite(pokemon, shiny), make('span', '', pokemon[1]), make('small', '', `N° ${pokemon[0]}`));
     choice.addEventListener('click', () => submit(pokemon));
     results.append(choice);
   }
@@ -187,16 +208,17 @@ async function submit(pokemon) {
   if (!$('pick').open) return;
   $('pick').close();
   if (mode === 'solo') {
-    solo.attempts++;
+    if (solo.errors >= solo.limit) return;
     const error = checkChoice(solo.board, solo.filled, selected, pokemon);
+    if (error) solo.errors++;
     if (!error) solo.filled[selected] = {pokemon, player: 0};
     solo.error = Boolean(error);
     solo.message = error || (solo.filled.every(Boolean) ? 'Grille complétée !' : `${pokemon[1]} valide la case !`);
     render();
     return;
   }
-  const { duel } = currentGame();
-  if (duel && !duel.finished) await withBusy(() => firebase.play(code, duel.turns, selected, pokemon[0]));
+  const { duel, abandoned } = currentGame();
+  if (duel && !duel.finished && !abandoned) await withBusy(() => firebase.play(code, duel.turns, selected, pokemon[0]));
 }
 
 function setCode(next) {
@@ -213,14 +235,15 @@ function watch(next) {
   stopWatching = firebase.watch(next, data => {
     if (code !== next) return;
     if (!room) {
-      const generate = data.seed === seedForRoom(next) ? createBoard : createLegacyBoard;
-      roomBoard = generate(data.seed, catalog);
+      if (data.seed === seedForRoom(next, 2)) roomBoard = createBoard(data.seed, catalog);
+      else if (data.seed === seedForRoom(next)) roomBoard = createBoard(data.seed, catalog, false);
+      else roomBoard = createLegacyBoard(data.seed, catalog);
     }
     room = data;
     if ($('pick').open) {
-      const { duel } = currentGame();
+      const { duel, abandoned } = currentGame();
       const player = room.host === firebase.uid ? 0 : 1;
-      if (duel.finished || duel.turns % 2 !== player) $('pick').close();
+      if (abandoned || duel.finished || duel.turns % 2 !== player) $('pick').close();
     }
     render();
   }, error => {
@@ -274,6 +297,12 @@ $('copy').addEventListener('click', async () => {
   render();
 });
 $('leave').addEventListener('click', () => { leave(); render(); });
+$('abandon').addEventListener('click', () => withBusy(() => firebase.abandon(code)));
+$('soloLimit').addEventListener('change', event => {
+  solo.limit = Number(event.target.value);
+  if (catalog) freshBoard();
+  render();
+});
 $('solo').addEventListener('click', () => {
   if (busy) return;
   leave();
