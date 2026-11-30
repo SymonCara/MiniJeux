@@ -95,7 +95,6 @@ try {
   const response = await fetch('./pendu-words.json');
   if (!response.ok) throw new Error();
   words = await response.json();
-  $('modeTitle').textContent = duo ? 'Duo en ligne' : 'Partie solo';
   if (duo) $('back').href = './pendu.html?mode=duo';
   soloGame();
   $('replay').onclick = () => {

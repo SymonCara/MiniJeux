@@ -16,10 +16,39 @@ export async function saveBest(game, points, expectedUid) {
   });
 }
 
+const scoreGames = ['pokegrid-v5', 'pendu-hazbin'];
+
+async function showGlobal(panel) {
+  const rankings = await Promise.all(scoreGames.map(game =>
+    getDocs(collection(db, 'artifacts', game, 'leaderboard'))
+  ));
+  const players = new Map();
+  rankings.forEach((ranking, index) => {
+    ranking.forEach(entry => {
+      const {pseudo, points} = entry.data();
+      const player = players.get(entry.id) ?? {pseudo, scores:[0, 0]};
+      player.scores[index] = points;
+      players.set(entry.id, player);
+    });
+  });
+  const sorted = [...players.values()].map(({pseudo, scores}) => ({
+    pseudo, scores, total:scores[0]+scores[1]
+  })).sort((a, b) => b.total - a.total || a.pseudo.localeCompare(b.pseudo, 'fr'));
+  const body = panel.querySelector('tbody');
+  body.replaceChildren();
+  sorted.slice(0, 10).forEach(({pseudo, scores, total}, index) => {
+    const row = body.insertRow();
+    [index + 1, pseudo, ...scores, total].forEach(value => { row.insertCell().textContent = value; });
+  });
+  panel.querySelector('table').hidden = !sorted.length;
+  panel.querySelector('[role=status]').textContent = sorted.length ? '' : 'Aucun score enregistré pour le moment.';
+}
+
 export async function showLeaderboard(panel) {
   const list = panel.querySelector('ol');
   const status = panel.querySelector('[role=status]');
   try {
+    if (panel.dataset.leaderboard === 'global') return await showGlobal(panel);
     const snapshot = await getDocs(query(collection(db, 'artifacts', panel.dataset.leaderboard, 'leaderboard'), orderBy('points', 'desc'), limit(10)));
     list.replaceChildren();
     snapshot.forEach(entry => {

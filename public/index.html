@@ -7,13 +7,13 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="hub.css">
 <link rel="stylesheet" href="pendu.css"><script type="module" src="hub.js"></script>
-</head>
+<script type="module" src="account-header.js"></script><script type="module" src="leaderboard-view.js"></script></head>
 <body>
 <script>
   const invitation = new URLSearchParams(location.search).get('salon');
   if (invitation) location.replace('./pokegrille.html?salon=' + encodeURIComponent(invitation));
 </script>
-<header><div class="shell top"><a class="brand" href="./"><span class="logo" aria-hidden="true">✦</span>Espace&nbsp;<span>Jeux</span></a><a class="quiet play-link" href="#compte">Compte joueur</a></div></header>
+<header><div class="shell site-top"><div class="site-title"><a class="quiet home-link" href="./" aria-label="Accueil d&rsquo;Espace Jeux" title="Accueil d&rsquo;Espace Jeux"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10H3z"/><path d="M9 20v-6h6v6"/></svg></a><span class="brand">Espace Jeux</span></div><nav class="site-actions" aria-label="Navigation"><a class="quiet play-link" href="#classement">Classement</a><a class="quiet account-link" href="./#compte" data-account-label>Compte joueur</a></nav></div></header>
 <main class="shell hub">
 <section class="hero hub-hero"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b>✦</b><em>✧</em></div><h1>À quoi on <strong>joue ?</strong></h1><p>Retrouve tes jeux et connecte-toi avec le même compte joueur.</p></section>
 <div class="hub-content">
@@ -33,6 +33,6 @@
 <p id="accountStatus" class="account-status" role="status"></p>
 </section>
 </div>
-</main>
+<section class="panel leaderboard global-ranking" data-leaderboard="global" id="classement"><h2>Classement global</h2><p>Total des meilleurs scores personnels sur PokéGrille et le Pendu Hazbin.</p><div class="ranking-scroll"><table><thead><tr><th scope="col">Rang</th><th scope="col">Joueur</th><th scope="col">PokéGrille</th><th scope="col">Pendu Hazbin</th><th scope="col">Total</th></tr></thead><tbody></tbody></table></div><p role="status">Chargement du classement…</p></section></main>
 </body>
 </html>
