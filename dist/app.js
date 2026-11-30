@@ -1,4 +1,4 @@
-import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, replay, solveBoard } from './game.js';
+import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canPlace, replay, solveBoard } from './game.js';
 
 const $ = id => document.getElementById(id);
 const solo = { board: null, filled: Array(9).fill(null), errors: 0, limit: 3, message: '', error: false };
@@ -35,11 +35,12 @@ function freshBoard() {
   solo.errors = 0;
   solo.message = '';
   solo.error = false;
+  solo.appeal = null;
 }
 
 function currentGame() {
   const board = room ? roomBoard : solo.board;
-  const duel = room ? replay(board, Object.values(room.moves), byId) : null;
+  const duel = room ? replay(board, Object.values(room.moves), byId, room.appeals) : null;
   const abandoned = Boolean(room?.hostAbandoned && room?.guestAbandoned);
   return { board, duel, abandoned, filled: duel?.filled ?? solo.filled };
 }
@@ -68,8 +69,12 @@ function render() {
   if (!catalog) return;
   const { board, duel, filled, abandoned } = currentGame();
   const player = room?.host === firebase?.uid ? 0 : 1;
+  const turn = duel ? duel.turns - 1 : -1;
+  const decision = room?.appeals?.[turn];
+  const pending = decision === 'pending' && !abandoned;
+  const author = turn % 2 === player;
   const lost = !online && solo.errors >= solo.limit;
-  const active = !busy && !lost && !abandoned && (!online || (room?.guest && !duel.finished && duel.turns % 2 === player));
+  const active = !busy && !lost && !abandoned && !pending && (!online || (room?.guest && !duel.finished && duel.turns % 2 === player));
   const correction = (lost || abandoned) ? solveBoard(board, catalog, filled) : null;
   const myVote = player === 0 ? room?.hostAbandoned : room?.guestAbandoned;
   const otherVote = player === 0 ? room?.guestAbandoned : room?.hostAbandoned;
@@ -77,6 +82,10 @@ function render() {
   $('abandon').hidden = !online || !room?.guest || duel.finished || abandoned;
   $('abandon').disabled = busy || Boolean(myVote);
   $('abandon').textContent = myVote ? 'Abandon demandé' : 'Abandonner';
+  $('appeal').hidden = online ? !duel?.canAppeal || !author || Boolean(decision) || abandoned : !solo.appeal;
+  $('appeal').disabled = busy;
+  $('appealReview').hidden = !pending || author;
+  $('acceptAppeal').disabled = $('rejectAppeal').disabled = busy;
   $('correction').hidden = !correction;
   $('correction').textContent = correction?.replaced
     ? 'Correction possible. Certaines réponses validées ont été remplacées pour compléter la grille.'
@@ -134,6 +143,9 @@ function render() {
       status = abandoned ? 'Duel abandonné par les deux joueurs.' : !room.guest ? 'En attente du deuxième joueur.' : finished ? outcome : turns % 2 === player ? 'À toi de jouer.' : 'Au tour de ton adversaire.';
       if (!abandoned && !finished && (myVote || otherVote)) status += myVote ? ' En attente de l’accord de ton adversaire.' : ' Ton adversaire propose d’abandonner.';
       if (lastError && !abandoned) status += ` ${lastError}`;
+      if (pending) status += author ? ' Contestation envoyée. En attente de ton adversaire.' : ' Ton adversaire conteste cette réponse.';
+      if (!abandoned && decision === 'accepted') status += ' Contestation acceptée. Réponse validée.';
+      if (!abandoned && decision === 'rejected') status += ' Contestation refusée.';
     }
     error = Boolean(duel?.lastError);
   } else {
@@ -211,6 +223,7 @@ async function submit(pokemon) {
     if (solo.errors >= solo.limit) return;
     const error = checkChoice(solo.board, solo.filled, selected, pokemon);
     if (error) solo.errors++;
+    solo.appeal = error && canPlace(solo.filled, selected, pokemon) ? {cell: selected, pokemon} : null;
     if (!error) solo.filled[selected] = {pokemon, player: 0};
     solo.error = Boolean(error);
     solo.message = error || (solo.filled.every(Boolean) ? 'Grille complétée !' : `${pokemon[1]} valide la case !`);
@@ -235,15 +248,16 @@ function watch(next) {
   stopWatching = firebase.watch(next, data => {
     if (code !== next) return;
     if (!room) {
-      if (data.seed === seedForRoom(next, 2)) roomBoard = createBoard(data.seed, catalog);
-      else if (data.seed === seedForRoom(next)) roomBoard = createBoard(data.seed, catalog, false);
+      if (data.seed === seedForRoom(next, 3)) roomBoard = createBoard(data.seed, catalog);
+      else if (data.seed === seedForRoom(next, 2)) roomBoard = createBoard(data.seed, catalog, 2);
+      else if (data.seed === seedForRoom(next)) roomBoard = createBoard(data.seed, catalog, 1);
       else roomBoard = createLegacyBoard(data.seed, catalog);
     }
     room = data;
     if ($('pick').open) {
       const { duel, abandoned } = currentGame();
       const player = room.host === firebase.uid ? 0 : 1;
-      if (abandoned || duel.finished || duel.turns % 2 !== player) $('pick').close();
+      if (abandoned || duel.finished || room.appeals?.[duel.turns - 1] === 'pending' || duel.turns % 2 !== player) $('pick').close();
     }
     render();
   }, error => {
@@ -283,7 +297,9 @@ function leave() {
 $('help').addEventListener('click', () => $('rules').showModal());
 $('search').addEventListener('input', updateResults);
 $('search').addEventListener('keydown', event => {
-  if (event.key === 'Enter') $('results').querySelector('button')?.click();
+  if (event.key !== 'Enter' || event.isComposing) return;
+  event.preventDefault();
+  $('results').querySelector('button')?.click();
 });
 $('create').addEventListener('click', () => enter(true));
 $('roomForm').addEventListener('submit', event => { event.preventDefault(); enter(false); });
@@ -298,6 +314,26 @@ $('copy').addEventListener('click', async () => {
 });
 $('leave').addEventListener('click', () => { leave(); render(); });
 $('abandon').addEventListener('click', () => withBusy(() => firebase.abandon(code)));
+$('appeal').addEventListener('click', () => {
+  if (mode === 'multi') {
+    const { duel } = currentGame();
+    return withBusy(() => firebase.appeal(code, duel.turns - 1, 'pending'));
+  }
+  if (!solo.appeal) return;
+  const { cell, pokemon } = solo.appeal;
+  solo.filled[cell] = {pokemon, player: 0};
+  solo.errors--;
+  solo.error = false;
+  solo.appeal = null;
+  solo.message = solo.filled.every(Boolean) ? 'Grille complétée !' : `Contestation acceptée. ${pokemon[1]} valide la case.`;
+  render();
+});
+for (const [button, decision] of [['acceptAppeal', 'accepted'], ['rejectAppeal', 'rejected']]) {
+  $(button).addEventListener('click', () => {
+    const { duel } = currentGame();
+    return withBusy(() => firebase.appeal(code, duel.turns - 1, decision));
+  });
+}
 $('soloLimit').addEventListener('change', event => {
   solo.limit = Number(event.target.value);
   if (catalog) freshBoard();

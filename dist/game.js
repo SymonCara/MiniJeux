@@ -47,6 +47,7 @@ export function createLegacyBoard(seed, catalog) {
 }
 
 const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+const firstStage = ['1er stade d’évolution', p => p[9] === 1];
 const criteria = [
   ['< 15 kg', p => p[4] < 150],
   ['15 à 50 kg', p => p[4] >= 150 && p[4] <= 500],
@@ -54,7 +55,7 @@ const criteria = [
   ...roman.map((generation, index) => [`Génération ${generation}`, p => p[5] === index + 1]),
   ['Légendaire', p => p[7] === 1],
   ['Fabuleux', p => p[8] === 1],
-  ['1er stade d’évolution', p => p[9] === 1],
+  firstStage,
   ['2e stade d’évolution', p => p[9] === 2],
   ['3e stade d’évolution', p => p[9] === 3]
 ];
@@ -76,11 +77,17 @@ const extendedCriteria = [
   ['A une forme régionale', p => p[11] === 1],
   ['Évolution spéciale', p => p[12] === 1]
 ];
+const currentCriteria = [
+  ...extendedCriteria.map(criterion => criterion === firstStage
+    ? ['1er stade d’évolution', p => p[9] === 1 && p[13] === 0]
+    : criterion),
+  ['Sans évolution', p => p[13] === 1]
+];
 
 export function seedForRoom(code, version = 1) {
   // New rooms store a seed derived from their invitation code. Existing rooms
   // use an independently generated seed and keep their original grid.
-  let seed = version === 1 ? 2166136261 : 0x9e3779b9;
+  let seed = [0, 2166136261, 0x9e3779b9, 0x85ebca6b][version];
   for (const letter of code) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
   return seed >>> 0;
 }
@@ -105,7 +112,7 @@ export function solveBoard(board, catalog, filled) {
   const cells = board.rows.flatMap(type => board.columns.map(([, matches]) =>
     catalog.filter(p => p[6].includes(type) && matches(p)).map(p => p[0])
   ));
-  const fixed = cells.map((ids, index) => filled[index] ? [filled[index].pokemon[0]] : ids);
+  const fixed = cells.map((ids, index) => filled[index] ? ids.filter(id => id === filled[index].pokemon[0]) : ids);
   const preserved = findAssignment(fixed);
   const assignment = preserved ?? findAssignment(cells);
   const ids = Array(9);
@@ -113,7 +120,7 @@ export function solveBoard(board, catalog, filled) {
   return { ids, replaced: !preserved };
 }
 
-export function createBoard(seed, catalog, extended = true) {
+export function createBoard(seed, catalog, version = 3) {
   let state = seed;
   function shuffle(items) {
     const shuffled = [...items];
@@ -125,7 +132,7 @@ export function createBoard(seed, catalog, extended = true) {
     return shuffled;
   }
 
-  const columns = shuffle(extended ? extendedCriteria : criteria);
+  const columns = shuffle(version === 3 ? currentCriteria : version === 2 ? extendedCriteria : criteria);
   const rowTypes = shuffle(types.slice(1).map((_, index) => index + 1));
   const choices = rowTypes.map(type => {
     const available = catalog.filter(p => p[6].includes(type));
@@ -161,21 +168,32 @@ export function checkChoice(board, filled, cell, pokemon) {
   return '';
 }
 
-export function replay(board, moves, catalogById) {
+export function canPlace(filled, cell, pokemon) {
+  return Boolean(pokemon && Number.isInteger(cell) && cell >= 0 && cell < 9 && !filled[cell] &&
+    !filled.some(entry => entry?.pokemon[0] === pokemon[0]));
+}
+
+export function replay(board, moves, catalogById, appeals = {}) {
   const filled = Array(9).fill(null);
   const scores = [0, 0];
   let lastError = '';
+  let canAppeal = false;
   let turns = 0;
   for (const {cell, id} of moves) {
     if (filled.every(Boolean) || turns === 18) break;
     const pokemon = catalogById.get(id);
     const player = turns % 2;
     lastError = checkChoice(board, filled, cell, pokemon);
+    canAppeal = Boolean(lastError && canPlace(filled, cell, pokemon));
+    if (canAppeal && appeals[turns] === 'accepted') {
+      lastError = '';
+      canAppeal = false;
+    }
     if (!lastError) {
       filled[cell] = { pokemon, player };
       scores[player]++;
     }
     turns++;
   }
-  return { filled, scores, lastError, turns, finished: filled.every(Boolean) || turns === 18 };
+  return { filled, scores, lastError, canAppeal, turns, finished: filled.every(Boolean) || turns === 18 };
 }

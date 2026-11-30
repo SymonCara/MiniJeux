@@ -34,19 +34,23 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest']);
       }
 
+      function turnKey(turn) {
+        return ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+                '10', '11', '12', '13', '14', '15', '16', '17'][turn];
+      }
+
       function addsMove() {
         let old = resource.data;
         let next = request.resource.data;
         let turn = old.moves.size();
-        let keys = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-                    '10', '11', '12', '13', '14', '15', '16', '17'];
         return turn < 18 && old.guest != ''
           && !(old.get('hostAbandoned', false) && old.get('guestAbandoned', false))
+          && (turn == 0 || old.get('appeals', {}).get(turnKey(turn - 1), '') != 'pending')
           && request.auth.uid == (turn % 2 == 0 ? old.host : old.guest)
           && next.diff(old).affectedKeys().hasOnly(['moves'])
           && next.moves is map && next.moves.size() == turn + 1
-          && next.moves.diff(old.moves).affectedKeys().hasOnly([keys[turn]])
-          && validMove(next.moves[keys[turn]]);
+          && next.moves.diff(old.moves).affectedKeys().hasOnly([turnKey(turn)])
+          && validMove(next.moves[turnKey(turn)]);
       }
 
       function validMove(move) {
@@ -64,9 +68,25 @@ service cloud.firestore {
           && next.diff(old).affectedKeys().hasOnly([vote]);
       }
 
+      function changesAppeal(turn) {
+        let old = resource.data;
+        let next = request.resource.data;
+        let key = turnKey(turn);
+        let previous = old.get('appeals', {}).get(key, '');
+        let decision = next.get('appeals', {}).get(key, '');
+        let author = turn % 2 == 0 ? old.host : old.guest;
+        return !(old.get('hostAbandoned', false) && old.get('guestAbandoned', false))
+          && next.diff(old).affectedKeys().hasOnly(['appeals'])
+          && next.appeals.diff(old.get('appeals', {})).affectedKeys().hasOnly([key])
+          && ((request.auth.uid == author && previous == '' && decision == 'pending')
+          || (request.auth.uid != author && previous == 'pending' && decision in ['accepted', 'rejected']));
+      }
+
       allow get: if signedIn() && (resource == null || resource.data.guest == '' || member(resource.data));
       allow create: if signedIn() && validRoom();
-      allow update: if signedIn() && (joins() || addsMove() || votesToAbandon());
+      allow update: if signedIn() && (joins() || addsMove() || votesToAbandon()
+        || (member(resource.data) && resource.data.guest != '' && resource.data.moves.size() > 0
+          && changesAppeal(resource.data.moves.size() - 1)));
     }
   }
 }

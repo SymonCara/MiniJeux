@@ -6,3 +6,4 @@
 .result .pokemon-sprite{width:34px;height:34px;flex:none}
 .result span{flex:1}
 #soloOptions{display:grid;gap:5px;margin-top:12px}#soloLimit{background:#0e1527;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;padding:8px}.cell.revealed{background:#2b2647;border:1px dashed var(--violet);color:var(--violet)}.correction{margin:8px 0 0;color:var(--violet);font-size:.9rem}
+.appeal-actions button{margin-top:8px}#appealReview{display:flex;flex-wrap:wrap;gap:6px}
