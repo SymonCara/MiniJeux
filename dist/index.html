@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PokéGrille — Le défi des neuf cases</title>
+<meta name="description" content="Croise les critères et complète ta grille Pokémon en solo ou en duel.">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header><div class="shell top"><a class="brand" href="./"><span class="logo" aria-hidden="true"><i></i></span>Poké<span>Grille</span></a><button id="help" class="quiet" type="button"><span aria-hidden="true">ⓘ</span> Règles du jeu</button></div></header>
+<main class="shell">
+<section class="hero"><div class="orbit" aria-hidden="true"><i></i><i></i><i></i><b>✦</b><em>✧</em></div><p class="eyebrow"><span></span> LE DÉFI DES NEUF CASES</p><h1>À toi de <strong>jouer.</strong></h1><p>Croise les critères et trouve le bon Pokémon pour chaque case.</p></section>
+<section class="layout" aria-label="Partie">
+<div class="game"><div class="game-head"><div><p class="kicker">PARTIE EN COURS</p><h2 id="boardTitle">Grille solo</h2></div><button id="reroll" class="quiet" type="button">↻ <span>Nouvelle grille</span></button></div>
+<div id="board" class="board" aria-label="Grille de jeu"></div>
+<p id="status" role="status" class="status"></p></div>
+<aside>
+<div class="panel"><h2>Mode de jeu</h2><div class="modes"><button id="solo" aria-pressed="true">Solo</button><button id="multi" aria-pressed="false">Duel en ligne</button></div>
+<div id="lobby" hidden><p id="onlineStatus" role="status"></p><form id="roomForm"><label for="roomInput">Code du salon</label><div class="join"><input id="roomInput" placeholder="Code d’invitation" autocomplete="off" maxlength="12"><button class="quiet" type="submit">Rejoindre</button></div><button id="create" type="button" class="primary">Créer un salon</button></form><div id="roomInfo" hidden><button id="copy" class="primary" type="button">Copier le lien d’invitation</button><button id="leave" class="quiet" type="button">Quitter le salon</button></div></div>
+</div>
+<div class="panel score"><p class="kicker">TABLEAU DE BORD</p><h2 id="scoreTitle">Ta progression</h2><div id="metrics"></div></div>
+<div class="tip"><span aria-hidden="true">✦</span><div><strong>Deux critères, un Pokémon</strong><p>Un Pokémon doit respecter la ligne et la colonne. Chaque espèce ne peut être utilisée qu’une fois par grille.</p></div></div>
+</aside>
+</section>
+<footer>PokéGrille <span>·</span> Données du Pokédex par <a href="https://pokeapi.co/">PokéAPI</a></footer>
+</main>
+<dialog id="pick"><form method="dialog" class="dialog-head"><h2>Choisir un Pokémon</h2><button class="quiet" aria-label="Fermer">✕</button></form><p id="criteria"></p><label for="search">Nom ou numéro du Pokédex</label><input id="search" type="search" placeholder="Ex. Pikachu" autocomplete="off"><div id="results"></div></dialog>
+<dialog id="rules"><form method="dialog" class="dialog-head"><h2>Règles du jeu</h2><button class="quiet" aria-label="Fermer">✕</button></form><p>Remplis chaque case avec un Pokémon qui respecte les deux critères. Les formes standard du Pokédex sont utilisées et une espèce ne peut apparaître qu’une fois.</p><p><strong>Solo.</strong> Tu as autant d’essais que tu veux pour remplir les neuf cases.</p><p><strong>Duel.</strong> Jouez à tour de rôle. Une bonne réponse rapporte un point et une erreur fait passer le tour. Le meilleur score gagne une fois la grille pleine ou après neuf tours par joueur. Deux scores identiques donnent une égalité.</p></dialog>
+</body></html>
