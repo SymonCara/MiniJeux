@@ -29,7 +29,7 @@ export function newSeed() {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-export function createBoard(seed, catalog) {
+export function createLegacyBoard(seed, catalog) {
   let state = seed;
   const random = max => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -44,6 +44,81 @@ export function createBoard(seed, catalog) {
     rows.push(candidates.splice(random(candidates.length), 1)[0]);
   }
   return { rows, columns };
+}
+
+const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+const criteria = [
+  ['< 15 kg', p => p[4] < 150],
+  ['15 à 50 kg', p => p[4] >= 150 && p[4] <= 500],
+  ['> 50 kg', p => p[4] > 500],
+  ...roman.map((generation, index) => [`Génération ${generation}`, p => p[5] === index + 1]),
+  ['Légendaire', p => p[7] === 1],
+  ['Fabuleux', p => p[8] === 1],
+  ['1er stade d’évolution', p => p[9] === 1],
+  ['2e stade d’évolution', p => p[9] === 2],
+  ['3e stade d’évolution', p => p[9] === 3]
+];
+
+export function seedForRoom(code) {
+  // New rooms store a seed derived from their invitation code. Existing rooms
+  // use an independently generated seed and keep their original grid.
+  let seed = 2166136261;
+  for (const letter of code) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
+  return seed >>> 0;
+}
+
+function hasSolution(cells) {
+  const assignments = new Map();
+  function assign(cell, seen) {
+    for (const id of cells[cell]) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!assignments.has(id) || assign(assignments.get(id), seen)) {
+        assignments.set(id, cell);
+        return true;
+      }
+    }
+    return false;
+  }
+  return cells.every((_, cell) => assign(cell, new Set()));
+}
+
+export function createBoard(seed, catalog) {
+  let state = seed;
+  function shuffle(items) {
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const j = Math.floor(state / 4294967296 * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
+  const columns = shuffle(criteria);
+  const rowTypes = shuffle(types.slice(1).map((_, index) => index + 1));
+  const choices = rowTypes.map(type => {
+    const available = catalog.filter(p => p[6].includes(type));
+    return { type, cells: columns.map(([, matches]) => available.filter(matches).map(p => p[0])) };
+  });
+
+  for (let first = 0; first < columns.length - 2; first++) {
+    for (let second = first + 1; second < columns.length - 1; second++) {
+      for (let third = second + 1; third < columns.length; third++) {
+        const indices = [first, second, third];
+        const rows = [];
+        const cells = [];
+        for (const row of choices) {
+          const next = indices.map(index => row.cells[index]);
+          if (!hasSolution([...cells, ...next])) continue;
+          rows.push(row.type);
+          cells.push(...next);
+          if (rows.length === 3) return {rows, columns: indices.map(index => columns[index])};
+        }
+      }
+    }
+  }
+  throw new Error('Aucune grille ne peut être générée avec ce catalogue.');
 }
 
 export function checkChoice(board, filled, cell, pokemon) {

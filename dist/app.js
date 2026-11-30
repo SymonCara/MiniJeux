@@ -1,9 +1,9 @@
-import { types, colors, newSeed, createBoard, checkChoice, replay } from './game.js';
+import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, replay } from './game.js';
 
 const $ = id => document.getElementById(id);
 const solo = { board: null, filled: Array(9).fill(null), attempts: 0, message: '', error: false };
 let mode = 'solo';
-let catalog, byId, firebase, code, room, stopWatching, selected;
+let catalog, byId, firebase, code, room, roomBoard, stopWatching, selected;
 let busy = false;
 let remoteMessage = '';
 const normalize = text => text.toLocaleLowerCase('fr').normalize('NFD').replace(/\p{Diacritic}/gu, '');
@@ -36,7 +36,7 @@ function freshBoard() {
 }
 
 function currentGame() {
-  const board = room ? createBoard(room.seed, catalog) : solo.board;
+  const board = room ? roomBoard : solo.board;
   const duel = room ? replay(board, Object.values(room.moves), byId) : null;
   return { board, duel, filled: duel?.filled ?? solo.filled };
 }
@@ -212,6 +212,10 @@ function watch(next) {
   setCode(next);
   stopWatching = firebase.watch(next, data => {
     if (code !== next) return;
+    if (!room) {
+      const generate = data.seed === seedForRoom(next) ? createBoard : createLegacyBoard;
+      roomBoard = generate(data.seed, catalog);
+    }
     room = data;
     if ($('pick').open) {
       const { duel } = currentGame();
@@ -237,7 +241,7 @@ async function enter(create) {
       const { connect } = await import('./online.js');
       firebase = await connect();
     }
-    if (create) watch(await firebase.create(newSeed()));
+    if (create) watch(await firebase.create());
     else {
       await firebase.join(next);
       watch(next);
@@ -248,6 +252,7 @@ async function enter(create) {
 function leave() {
   stopWatching?.();
   room = null;
+  roomBoard = null;
   remoteMessage = '';
   setCode(null);
 }

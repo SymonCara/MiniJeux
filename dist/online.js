@@ -2,6 +2,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebas
 import { getAuth, signInAnonymously } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import { getFirestore, doc, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
 import { firebaseConfig } from './firebase-config.js';
+import { seedForRoom } from './game.js';
 
 export async function connect() {
   let config = firebaseConfig;
@@ -21,9 +22,10 @@ export async function connect() {
 
   return {
     uid: user.uid,
-    async create(seed) {
+    async create() {
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => alphabet[byte & 31]).join('');
+      const seed = seedForRoom(code);
       const room = roomRef(code);
       await runTransaction(db, async transaction => {
         if ((await transaction.get(room)).exists()) throw new Error('Ce code existe déjà. Réessaie.');
