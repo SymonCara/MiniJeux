@@ -3,3 +3,5 @@
 firebase-debug.log
 node_modules/
 outputs/
+/dist/
+/pendu-hazbin-main.zip

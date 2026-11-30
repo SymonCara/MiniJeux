@@ -6,7 +6,47 @@ service cloud.firestore {
       allow read, write: if true;
     }
     match /{collection}/{document}/{nested}/{path=**} {
-      allow read, write: if collection != 'artifacts' || document != 'pokegrid-v5' || nested != 'rooms';
+      allow read, write: if collection != 'artifacts' || !(document in ['pokegrid-v5', 'pendu-hazbin']) || nested != 'rooms';
+    }
+
+    match /artifacts/pendu-hazbin/rooms/{code} {
+      function signedIn() {
+        return request.auth != null;
+      }
+
+      function validRoom() {
+        let room = request.resource.data;
+        return code.matches('^[A-HJ-NP-Z2-9]{12}$')
+          && room.keys().hasOnly(['host', 'guest', 'category', 'seed', 'guesses', 'last'])
+          && room.host == request.auth.uid && room.guest == ''
+          && room.category is int && room.category >= -1 && room.category < 6
+          && room.seed is int && room.seed >= 0 && room.seed <= 4294967295
+          && room.guesses == '' && room.last == '';
+      }
+
+      function joins() {
+        let old = resource.data;
+        let next = request.resource.data;
+        return old.guest == '' && old.host != request.auth.uid
+          && next.guest == request.auth.uid
+          && next.diff(old).affectedKeys().hasOnly(['guest']);
+      }
+
+      function guessesLetter() {
+        let old = resource.data;
+        let next = request.resource.data;
+        return old.guest != '' && old.guesses.size() < 26
+          && request.auth.uid == (old.guesses.size() % 2 == 0 ? old.host : old.guest)
+          && next.diff(old).affectedKeys().hasOnly(['guesses', 'last'])
+          && next.last is string && next.last.matches('^[A-Z]$')
+          && !old.guesses.matches('.*' + next.last + '.*')
+          && next.guesses == old.guesses + next.last;
+      }
+
+      allow get: if signedIn() && (resource == null || resource.data.guest == ''
+        || request.auth.uid in [resource.data.host, resource.data.guest]);
+      allow create: if signedIn() && validRoom();
+      allow update: if signedIn() && (joins() || guessesLetter());
     }
 
     match /artifacts/pokegrid-v5/rooms/{code} {

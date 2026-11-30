@@ -1,8 +1,17 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import './build.mjs';
 
 const files = {
+  '/pendu': ['pendu.html', 'text/html'],
+  '/pendu.html': ['pendu.html', 'text/html'],
+  '/pendu.css': ['pendu.css', 'text/css'],
+  '/pendu.js': ['pendu.js', 'text/javascript'],
+  '/pendu-game.js': ['pendu-game.js', 'text/javascript'],
+  '/pendu-online.js': ['pendu-online.js', 'text/javascript'],
+  '/pendu-words.json': ['pendu-words.json', 'application/json'],
   '/': ['index.html', 'text/html'],
+  '/pokegrille': ['pokegrille.html', 'text/html'],
   '/pokegrille.html': ['pokegrille.html', 'text/html'],
   '/hub.css': ['hub.css', 'text/css'],
   '/hub.js': ['hub.js', 'text/javascript'],

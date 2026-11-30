@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pendu Hazbin — Espace Jeux</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="pendu.css"><script type="module" src="pendu.js"></script></head>
+<body class="pendu"><header><div class="shell top"><a class="brand" href="./">Espace Jeux</a><a class="quiet" href="./#compte">Compte joueur</a></div></header>
+<main class="shell"><section class="hotel"><div class="sign" aria-hidden="true">H<span>✦</span></div><div><h1>Pendu <strong>Hazbin</strong></h1><p>Trouve le mot avant huit erreurs. En duo, devinez une lettre chacun à votre tour.</p></div></section>
+<div class="pendu-layout"><section class="panel stage"><div class="stage-head"><h2 id="theme">Partie solo</h2><strong id="remaining"></strong></div><div class="word" id="word" aria-label="Mot à deviner"></div><p id="notice" role="status"></p><div id="letters" class="letters" aria-label="Clavier"></div></section>
+<aside class="panel settings"><h2>Mode de jeu</h2><div class="modes"><button id="solo" aria-pressed="true">Solo</button><button id="duo" aria-pressed="false">Duo en ligne</button></div>
+<div id="setup"><label for="category">Catégorie</label><select id="category"></select><button id="start" class="primary">Nouvelle partie</button></div>
+<div id="lobby" hidden><form id="joinForm"><label for="code">Code du salon</label><div class="join"><input id="code" maxlength="12" autocomplete="off"><button type="submit" class="quiet">Rejoindre</button></div></form></div>
+<div id="room" hidden><p id="roomLabel"></p><button id="invite" class="primary">Copier l’invitation</button><button id="leave" class="quiet">Quitter le salon</button></div>
+<p id="network" role="status"></p></aside></div></main></body></html>
