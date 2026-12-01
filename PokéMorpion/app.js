@@ -91,15 +91,20 @@ function render() {
     ? 'Correction possible. Certaines réponses validées ont été remplacées pour compléter la grille.'
     : 'Correction. Les réponses manquantes sont indiquées en violet.';
   const total = filled.filter(Boolean).length;
-  const victory = total === 9 && (!online || (duel && !abandoned && duel.scores[player] > duel.scores[1 - player]));
-  const defeat = lost || Boolean(online && duel?.finished && !abandoned && !pending && duel.scores[player] < duel.scores[1 - player]);
-  $('gridVictory').hidden = !victory && !defeat;
-  $('gridVictory').classList.toggle('is-defeat', defeat);
-  $('gridVictoryTitle').textContent = defeat ? 'Défaite' : 'Victoire !';
-  $('gridVictoryDetail').textContent = online
-    ? 'Ton score : ' + (duel?.scores[player] ?? 0) + ' points'
+  const duelFinished = online && duel?.finished && !abandoned && !pending;
+  const myScore = duel?.scores[player] ?? 0;
+  const otherScore = duel?.scores[1 - player] ?? 0;
+  const victory = online ? duelFinished && myScore > otherScore : total === 9;
+  const defeat = lost || (duelFinished && myScore < otherScore);
+  const draw = duelFinished && myScore === otherScore;
+  const showResult = victory || defeat || draw;
+  $('gridResult').hidden = !showResult;
+  $('gridResult').classList.toggle('is-defeat', defeat);
+  $('gridResultTitle').textContent = defeat ? 'Défaite' : draw ? 'Égalité !' : 'Victoire !';
+  $('gridResultDetail').textContent = online
+    ? 'Ton score : ' + myScore + ' · Adversaire : ' + otherScore
     : defeat ? 'Limite d’erreurs atteinte. La correction est affichée sur la grille.' : 'Les neuf cases sont validées.';
-  $('gridReplay').hidden = !defeat;
+  $('gridReplay').hidden = !showResult;
   if (online && room?.guest && (duel.finished || abandoned) && !pending) {
     recordResult('pokegrid-v5', code, duel.scores[player], firebase.uid);
   } else if (!online && (total === 9 || lost)) {
