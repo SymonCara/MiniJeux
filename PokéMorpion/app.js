@@ -1,5 +1,5 @@
 import { recordResult } from './score-result.js';
-import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canAppealChoice, replay, solveBoard } from './game.js';
+import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canAppealChoice, replay, solveBoard } from './game.js?v=details-1';
 
 const $ = id => document.getElementById(id);
 const solo = { board: null, filled: Array(9).fill(null), errors: 0, limit: 3, message: '', error: false };

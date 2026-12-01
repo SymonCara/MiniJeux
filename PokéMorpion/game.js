@@ -241,14 +241,43 @@ export function createBoard(seed, catalog, version = 4, previousTypes = []) {
   throw new Error('Aucune grille ne peut être générée avec ce catalogue.');
 }
 
+const formatMeasure = new Intl.NumberFormat('fr-FR');
+
+function actualCriterion(label, p) {
+  switch (criterionFamily([label])) {
+    case 'color': {
+      if (label.startsWith('Shiny')) {
+        const color = p[0] === 333 ? 'Jaune' : shinyColors.find(([, ids]) => ids.includes(p[0]))?.[0];
+        return color ? 'couleur shiny : ' + color.toLowerCase() : 'couleur shiny non renseignée';
+      }
+      return 'couleur : ' + pokedexColors[p[10] - 1].toLowerCase();
+    }
+    case 'weight': return 'poids : ' + formatMeasure.format(p[4] / 10) + ' kg';
+    case 'generation': return 'génération ' + roman[p[5] - 1];
+    case 'evolution':
+      if (label === 'Évolution spéciale') return p[9] === 1 ? 'aucune évolution antérieure' : 'évolution sans condition spéciale répertoriée';
+      return p[13] ? 'sans évolution' : 'stade d’évolution : ' + p[9];
+    case 'rarity': return p[7] ? 'légendaire' : p[8] ? 'fabuleux' : 'espèce ordinaire';
+    default:
+      if (label === 'A une forme régionale') return 'aucune forme régionale répertoriée';
+      if (label.endsWith(' m')) return 'taille : ' + formatMeasure.format(p[3] / 10) + ' m';
+      if (label.startsWith('Gén.')) return 'génération ' + roman[p[5] - 1];
+      if (label.endsWith('type') || label.endsWith('types')) return 'type : ' + p[6].map(id => types[id]).join(' / ');
+      return 'nom de ' + [...p[1]].filter(letter => /\p{L}/u.test(letter)).length + ' lettres';
+  }
+}
+
 export function checkChoice(board, filled, cell, pokemon) {
   if (!pokemon || cell < 0 || cell > 8 || filled[cell]) return 'Cette case est indisponible.';
   if (filled.some(entry => entry?.pokemon[0] === pokemon[0])) return 'Ce Pokémon a déjà été utilisé.';
   const type = board.rows[Math.floor(cell / 3)];
   const [label, matches] = board.columns[cell % 3];
-  if (!pokemon[6].includes(type)) return `${pokemon[1]} n’est pas de type ${types[type]}.`;
-  if (!matches(pokemon)) return `${pokemon[1]} ne respecte pas le critère « ${label} ».`;
-  return '';
+  const failures = [];
+  if (!pokemon[6].includes(type)) {
+    failures.push('type : ' + pokemon[6].map(id => types[id]).join(' / ') + ' (attendu : ' + types[type] + ')');
+  }
+  if (!matches(pokemon)) failures.push(actualCriterion(label, pokemon) + ' (attendu : « ' + label + ' »)');
+  return failures.length ? pokemon[1] + ' — ' + failures.join(' · ') + '.' : '';
 }
 
 export function canPlace(filled, cell, pokemon) {
