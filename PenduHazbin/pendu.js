@@ -20,6 +20,9 @@ function render() {
   $('replay').hidden = true;
   $('replay').disabled = busy;
 
+  $('victory').hidden = true;
+  $('word').hidden = false;
+  $('letters').hidden = false;
   const game = duo ? room : solo;
   const word = $('word');
   const letters = $('letters');
@@ -36,7 +39,13 @@ function render() {
   const {errors, won, ended} = round(answer, game.guesses);
   document.querySelectorAll('.hangman-part').forEach((part, index) => part.classList.toggle('visible', index < errors));
   const waiting = duo && !game.guest;
-  $('replay').hidden = !ended || waiting;
+  const victory = won && !waiting;
+  $('victory').hidden = !victory;
+  $('victoryWord').textContent = victory ? answer : '';
+  $('victoryReplay').disabled = busy;
+  $('word').hidden = victory;
+  $('letters').hidden = victory;
+  $('replay').hidden = !ended || waiting || victory;
   if (ended && !waiting) {
     const player = duo && game.guest === online.uid ? 1 : 0;
     const points = [...game.guesses].filter((letter, index) =>
@@ -97,7 +106,7 @@ try {
   words = await response.json();
   if (duo) $('back').href = './pendu.html?mode=duo';
   soloGame();
-  $('replay').onclick = () => {
+  $('victoryReplay').onclick = $('replay').onclick = () => {
     if (duo) location.assign($('back').href);
     else { soloGame(); render(); }
   };
