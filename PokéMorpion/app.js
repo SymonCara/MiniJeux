@@ -79,7 +79,6 @@ function render() {
   const correction = (lost || abandoned) ? solveBoard(board, catalog, filled) : null;
   const myVote = player === 0 ? room?.hostAbandoned : room?.guestAbandoned;
   const otherVote = player === 0 ? room?.guestAbandoned : room?.hostAbandoned;
-  $('soloOptions').hidden = online;
   $('abandon').hidden = !online || !room?.guest || duel.finished || abandoned;
   $('abandon').disabled = busy || Boolean(myVote);
   $('abandon').textContent = myVote ? 'Abandon demandé' : 'Abandonner';
@@ -362,16 +361,8 @@ for (const [button, decision] of [['acceptAppeal', 'accepted'], ['rejectAppeal',
     return withBusy(() => firebase.appeal(code, duel.turns - 1, decision));
   });
 }
-$('soloLimit').addEventListener('change', event => {
-  solo.limit = Number(event.target.value);
-  if (catalog) freshBoard();
-  render();
-});
 $('solo').addEventListener('click', () => {
-  if (busy) return;
-  leave();
-  mode = 'solo';
-  render();
+  if (!busy && catalog) $('modePicker').showModal();
 });
 $('multi').addEventListener('click', () => { mode = 'multi'; render(); });
 $('reroll').addEventListener('click', () => {
@@ -380,14 +371,31 @@ $('reroll').addEventListener('click', () => {
   render();
 });
 
-$('modePicker').addEventListener('cancel', event => event.preventDefault());
-for (const [choice, target] of [['pickSolo', 'solo'], ['pickDuel', 'multi']]) {
-  $(choice).addEventListener('click', () => {
+let modeChosen = false;
+$('modePicker').addEventListener('cancel', event => {
+  if (!modeChosen) event.preventDefault();
+});
+for (const choice of $('modePicker').querySelectorAll('[data-solo-limit]')) {
+  choice.addEventListener('click', () => {
+    const limit = Number(choice.dataset.soloLimit);
+    modeChosen = true;
     $('modePicker').close();
-    $(target).click();
-    $(target === 'solo' ? 'soloLimit' : 'create').focus();
+    leave();
+    mode = 'solo';
+    if (solo.limit !== limit) {
+      solo.limit = limit;
+      freshBoard();
+    }
+    render();
+    $('board').querySelector('button:not(:disabled)')?.focus();
   });
 }
+$('pickDuel').addEventListener('click', () => {
+  modeChosen = true;
+  $('modePicker').close();
+  $('multi').click();
+  $(code ? 'copy' : 'create').focus();
+});
 $('gridReplay').addEventListener('click', () => {
   if (mode === 'multi') {
     leave();
@@ -411,7 +419,8 @@ try {
     $('roomInput').value = invitation;
   }
   render();
-  if (!invitation) $('modePicker').showModal();
+  modeChosen = Boolean(invitation);
+  if (!modeChosen) $('modePicker').showModal();
 } catch {
   $('status').textContent = 'Impossible de charger le Pokédex. Actualise la page pour réessayer.';
 }
