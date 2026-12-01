@@ -93,8 +93,14 @@ function render() {
     : 'Correction. Les réponses manquantes sont indiquées en violet.';
   const total = filled.filter(Boolean).length;
   const victory = total === 9 && (!online || (duel && !abandoned && duel.scores[player] > duel.scores[1 - player]));
-  $('gridVictory').hidden = !victory;
-  $('gridVictoryDetail').textContent = online ? 'Grille complétée · ' + (duel?.scores[player] ?? 0) + ' points' : 'Les neuf cases sont validées.';
+  const defeat = lost || Boolean(online && duel?.finished && !abandoned && !pending && duel.scores[player] < duel.scores[1 - player]);
+  $('gridVictory').hidden = !victory && !defeat;
+  $('gridVictory').classList.toggle('is-defeat', defeat);
+  $('gridVictoryTitle').textContent = defeat ? 'Défaite' : 'Victoire !';
+  $('gridVictoryDetail').textContent = online
+    ? 'Ton score : ' + (duel?.scores[player] ?? 0) + ' points'
+    : defeat ? 'Limite d’erreurs atteinte. La correction est affichée sur la grille.' : 'Les neuf cases sont validées.';
+  $('gridReplay').hidden = !defeat;
   if (online && room?.guest && (duel.finished || abandoned) && !pending) {
     recordResult('pokegrid-v5', code, duel.scores[player], firebase.uid);
   } else if (!online && (total === 9 || lost)) {
@@ -374,6 +380,25 @@ $('reroll').addEventListener('click', () => {
   render();
 });
 
+$('modePicker').addEventListener('cancel', event => event.preventDefault());
+for (const [choice, target] of [['pickSolo', 'solo'], ['pickDuel', 'multi']]) {
+  $(choice).addEventListener('click', () => {
+    $('modePicker').close();
+    $(target).click();
+    $(target === 'solo' ? 'soloLimit' : 'create').focus();
+  });
+}
+$('gridReplay').addEventListener('click', () => {
+  if (mode === 'multi') {
+    leave();
+    render();
+    $('create').focus();
+  } else {
+    $('reroll').click();
+    $('board').querySelector('button')?.focus();
+  }
+});
+
 try {
   const response = await fetch('./pokedex.json');
   if (!response.ok) throw new Error('Catalogue indisponible');
@@ -386,6 +411,7 @@ try {
     $('roomInput').value = invitation;
   }
   render();
+  if (!invitation) $('modePicker').showModal();
 } catch {
   $('status').textContent = 'Impossible de charger le Pokédex. Actualise la page pour réessayer.';
 }

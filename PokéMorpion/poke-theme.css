@@ -4,3 +4,5 @@
 @media(max-width:520px){.poke-world .hero{min-height:165px}.scene-pokemon.pikachu,.scene-pokemon.evoli{opacity:.62}.scene-pokemon.evoli{right:25%}.poke-world .hero p:last-child{max-width:82%}}
 .poke-world .cell.filled:not(:disabled):hover{background:#30483d;color:var(--lime);border-color:var(--lime)}
 .grid-victory{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-top:12px;border:1px solid #879d52;border-radius:12px;background:linear-gradient(110deg,#334a32,#233440);color:var(--lime)}.grid-victory>span{font-size:2rem}.grid-victory p{margin:4px 0 0;color:var(--text)}
+
+.grid-victory.is-defeat{--lime:#ffb5bb;border-color:#824352;background:linear-gradient(110deg,#3b1e2c,#191622);box-shadow:inset 0 0 20px #0e0a1370}.grid-victory.is-defeat .primary{margin-left:auto;background:#713448;color:#fff4f5;border-color:#a15564}.grid-victory.is-defeat .primary:hover{background:#854053}.mode-picker h2{margin:0 0 14px}.mode-choices{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}.mode-picker>a{font-size:.875rem;color:var(--muted)}@media(max-width:500px){.grid-victory{flex-wrap:wrap}.grid-victory.is-defeat .primary{margin-left:0}}
