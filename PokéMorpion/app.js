@@ -113,7 +113,7 @@ function render() {
       const cell = make('button', 'cell', '');
       cell.type = 'button';
       cell.dataset.cell = index;
-      cell.disabled = !active || Boolean(entry);
+      cell.disabled = !active || (online && Boolean(entry));
       const criteria = `${types[type]} + ${board.columns[column][0]}`;
       if (entry) {
         cell.classList.add('filled');
@@ -126,6 +126,12 @@ function render() {
         plus.setAttribute('aria-hidden', 'true');
         cell.append(plus);
         cell.setAttribute('aria-label', criteria);
+      }
+      if (!cell.disabled) {
+        if (entry) {
+          cell.title = 'Remplacer ' + entry.pokemon[1];
+          cell.setAttribute('aria-label', criteria + ' · Remplacer ' + entry.pokemon[1]);
+        }
         cell.addEventListener('click', () => openPick(index, criteria));
       }
       grid.append(cell);
@@ -227,12 +233,18 @@ async function submit(pokemon) {
   $('pick').close();
   if (mode === 'solo') {
     if (solo.errors >= solo.limit) return;
-    const error = checkChoice(solo.board, solo.filled, selected, pokemon);
-    if (error) solo.errors++;
-    solo.appeal = error && canPlace(solo.filled, selected, pokemon) ? {cell: selected, pokemon} : null;
+    const before = solo.filled.slice();
+    before[selected] = null;
+    const complete = solo.filled.every(Boolean);
+    const error = checkChoice(solo.board, before, selected, pokemon);
+    const counted = Boolean(error) && !complete;
+    if (counted) solo.errors++;
+    solo.appeal = error && canPlace(before, selected, pokemon) ? {cell: selected, pokemon, counted} : null;
     if (!error) solo.filled[selected] = {pokemon, player: 0};
     solo.error = Boolean(error);
-    solo.message = error || (solo.filled.every(Boolean) ? 'Grille complétée !' : `${pokemon[1]} valide la case !`);
+    solo.message = error && solo.filled[selected]
+      ? error + ' Ton Pokémon précédent reste dans la case.'
+      : error || (solo.filled.every(Boolean) ? 'Grille complétée !' : `${pokemon[1]} valide la case !`);
     render();
     return;
   }
@@ -326,9 +338,9 @@ $('appeal').addEventListener('click', () => {
     return withBusy(() => firebase.appeal(code, duel.turns - 1, 'pending'));
   }
   if (!solo.appeal) return;
-  const { cell, pokemon } = solo.appeal;
+  const { cell, pokemon, counted } = solo.appeal;
   solo.filled[cell] = {pokemon, player: 0};
-  solo.errors--;
+  if (counted) solo.errors--;
   solo.error = false;
   solo.appeal = null;
   solo.message = solo.filled.every(Boolean) ? 'Grille complétée !' : `Contestation acceptée. ${pokemon[1]} valide la case.`;

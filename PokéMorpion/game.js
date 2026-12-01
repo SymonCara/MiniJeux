@@ -112,12 +112,33 @@ export function solveBoard(board, catalog, filled) {
   const cells = board.rows.flatMap(type => board.columns.map(([, matches]) =>
     catalog.filter(p => p[6].includes(type) && matches(p)).map(p => p[0])
   ));
-  const fixed = cells.map((ids, index) => filled[index] ? ids.filter(id => id === filled[index].pokemon[0]) : ids);
-  const preserved = findAssignment(fixed);
-  const assignment = preserved ?? findAssignment(cells);
+  // Keep the largest set of already correct answers that admits a complete grid.
+  const fixed = new Map();
+  cells.forEach((ids, cell) => {
+    const id = filled[cell]?.pokemon[0];
+    if (ids.includes(id)) fixed.set(cell, id);
+  });
+  const indices = [...fixed.keys()];
+  function complete(removed, from) {
+    if (removed === 0) return findAssignment(cells.map((ids, cell) => fixed.has(cell) ? [fixed.get(cell)] : ids));
+    for (let i = from; i <= indices.length - removed; i++) {
+      const cell = indices[i];
+      const id = fixed.get(cell);
+      fixed.delete(cell);
+      const assignment = complete(removed - 1, i + 1);
+      fixed.set(cell, id);
+      if (assignment) return assignment;
+    }
+    return null;
+  }
+
+  let assignment;
+  for (let removed = 0; removed <= indices.length && !assignment; removed++) {
+    assignment = complete(removed, 0);
+  }
   const ids = Array(9);
   for (const [id, cell] of assignment) ids[cell] = id;
-  return { ids, replaced: !preserved };
+  return { ids, replaced: filled.some((entry, cell) => entry && entry.pokemon[0] !== ids[cell]) };
 }
 
 export function createBoard(seed, catalog, version = 3) {
