@@ -1,5 +1,5 @@
 import { recordResult } from './score-result.js';
-import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canPlace, replay, solveBoard } from './game.js';
+import { types, colors, newSeed, seedForRoom, createBoard, createLegacyBoard, checkChoice, canAppealChoice, replay, solveBoard } from './game.js';
 
 const $ = id => document.getElementById(id);
 const solo = { board: null, filled: Array(9).fill(null), errors: 0, limit: 3, message: '', error: false };
@@ -31,7 +31,7 @@ function pokemonSprite(pokemon, shiny = false) {
 }
 
 function freshBoard() {
-  solo.board = createBoard(newSeed(), catalog);
+  solo.board = createBoard(newSeed(), catalog, 4, solo.board?.rows);
   solo.filled = Array(9).fill(null);
   solo.errors = 0;
   solo.message = '';
@@ -92,6 +92,9 @@ function render() {
     ? 'Correction possible. Certaines réponses validées ont été remplacées pour compléter la grille.'
     : 'Correction. Les réponses manquantes sont indiquées en violet.';
   const total = filled.filter(Boolean).length;
+  const victory = total === 9 && (!online || (duel && !abandoned && duel.scores[player] > duel.scores[1 - player]));
+  $('gridVictory').hidden = !victory;
+  $('gridVictoryDetail').textContent = online ? 'Grille complétée · ' + (duel?.scores[player] ?? 0) + ' points' : 'Les neuf cases sont validées.';
   if (online && room?.guest && (duel.finished || abandoned) && !pending) {
     recordResult('pokegrid-v5', code, duel.scores[player], firebase.uid);
   } else if (!online && (total === 9 || lost)) {
@@ -239,7 +242,7 @@ async function submit(pokemon) {
     const error = checkChoice(solo.board, before, selected, pokemon);
     const counted = Boolean(error) && !complete;
     if (counted) solo.errors++;
-    solo.appeal = error && canPlace(before, selected, pokemon) ? {cell: selected, pokemon, counted} : null;
+    solo.appeal = error && canAppealChoice(solo.board, before, selected, pokemon) ? {cell: selected, pokemon, counted} : null;
     if (!error) solo.filled[selected] = {pokemon, player: 0};
     solo.error = Boolean(error);
     solo.message = error && solo.filled[selected]
@@ -266,7 +269,8 @@ function watch(next) {
   stopWatching = firebase.watch(next, data => {
     if (code !== next) return;
     if (!room) {
-      if (data.seed === seedForRoom(next, 3)) roomBoard = createBoard(data.seed, catalog);
+      if (data.seed === seedForRoom(next, 4)) roomBoard = createBoard(data.seed, catalog);
+      else if (data.seed === seedForRoom(next, 3)) roomBoard = createBoard(data.seed, catalog, 3);
       else if (data.seed === seedForRoom(next, 2)) roomBoard = createBoard(data.seed, catalog, 2);
       else if (data.seed === seedForRoom(next)) roomBoard = createBoard(data.seed, catalog, 1);
       else roomBoard = createLegacyBoard(data.seed, catalog);

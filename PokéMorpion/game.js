@@ -87,7 +87,7 @@ const currentCriteria = [
 export function seedForRoom(code, version = 1) {
   // New rooms store a seed derived from their invitation code. Existing rooms
   // use an independently generated seed and keep their original grid.
-  let seed = [0, 2166136261, 0x9e3779b9, 0x85ebca6b][version];
+  let seed = [0, 2166136261, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35][version];
   for (const letter of code) seed = Math.imul(seed ^ letter.charCodeAt(0), 16777619);
   return seed >>> 0;
 }
@@ -141,7 +141,58 @@ export function solveBoard(board, catalog, filled) {
   return { ids, replaced: filled.some((entry, cell) => entry && entry.pokemon[0] !== ids[cell]) };
 }
 
-export function createBoard(seed, catalog, version = 3) {
+function criterionFamily([label]) {
+  if (/^(Couleur|Shiny) · /.test(label)) return 'color';
+  if (/kg$/.test(label)) return 'weight';
+  if (label.startsWith('Génération ')) return 'generation';
+  if (label.includes('évolution')) return 'evolution';
+  if (label === 'Légendaire' || label === 'Fabuleux') return 'rarity';
+  return 'region';
+}
+
+function variedBoard(columns, rowTypes, catalog) {
+  const options = rowTypes.map(type => {
+    const pool = catalog.filter(p => p[6].includes(type));
+    return columns.map(([, matches]) => pool.filter(matches).map(p => p[0]));
+  });
+  const families = columns.map(criterionFamily);
+
+  for (let a = 0; a < rowTypes.length - 2; a++) {
+    for (let b = a + 1; b < rowTypes.length - 1; b++) {
+      for (let c = b + 1; c < rowTypes.length; c++) {
+        const rows = [a, b, c];
+        const available = columns.map((_, index) => index)
+          .filter(index => rows.every(row => options[row][index].length > 0));
+        for (let i = 0; i < available.length - 2; i++) {
+          const first = available[i];
+          for (let j = i + 1; j < available.length - 1; j++) {
+            const second = available[j];
+            if (families[first] === families[second]) continue;
+            for (let k = j + 1; k < available.length; k++) {
+              const third = available[k];
+              if (families[third] === families[first] || families[third] === families[second]) continue;
+              const selected = [first, second, third];
+              if (findAssignment(rows.flatMap(row => selected.map(index => options[row][index])))) {
+                return {rows:rows.map(row => rowTypes[row]), columns:selected.map(index => columns[index])};
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  throw new Error('Aucune grille variée ne peut être générée avec ce catalogue.');
+}
+
+export function canAppealChoice(board, filled, cell, pokemon) {
+  if (!canPlace(filled, cell, pokemon)) return false;
+  const [label, matches] = board.columns[cell % 3];
+  return pokemon[0] !== 333 || !/^(Couleur|Shiny) · /.test(label) || matches(pokemon)
+    || label === 'Shiny · Jaune';
+}
+
+
+export function createBoard(seed, catalog, version = 4, previousTypes = []) {
   let state = seed;
   function shuffle(items) {
     const shuffled = [...items];
@@ -151,6 +202,17 @@ export function createBoard(seed, catalog, version = 3) {
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     return shuffled;
+  }
+
+  if (version === 4) {
+    const palette = currentCriteria.map(([label, matches, kind]) =>
+      label === 'Shiny · Jaune' ? [label, p => p[0] === 333 || matches(p), kind] : [label, matches, kind]
+    );
+    const rows = shuffle(types.slice(1).map((_, index) => index + 1));
+    rows.sort((a, b) => Number(previousTypes.includes(a)) - Number(previousTypes.includes(b)));
+    const shuffled = shuffle(palette);
+    if (seed % 3 !== 0) shuffled.sort((a, b) => Number(criterionFamily(a) === 'color') - Number(criterionFamily(b) === 'color'));
+    return variedBoard(shuffled, rows, catalog);
   }
 
   const columns = shuffle(version === 3 ? currentCriteria : version === 2 ? extendedCriteria : criteria);
@@ -205,7 +267,7 @@ export function replay(board, moves, catalogById, appeals = {}) {
     const pokemon = catalogById.get(id);
     const player = turns % 2;
     lastError = checkChoice(board, filled, cell, pokemon);
-    canAppeal = Boolean(lastError && canPlace(filled, cell, pokemon));
+    canAppeal = Boolean(lastError && canAppealChoice(board, filled, cell, pokemon));
     if (canAppeal && appeals[turns] === 'accepted') {
       lastError = '';
       canAppeal = false;

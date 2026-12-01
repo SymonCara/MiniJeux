@@ -14,7 +14,7 @@ export async function connect() {
     async create() {
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
       const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), byte => alphabet[byte & 31]).join('');
-      const seed = seedForRoom(code, 3);
+      const seed = seedForRoom(code, 4);
       const room = roomRef(code);
       await runTransaction(db, async transaction => {
         if ((await transaction.get(room)).exists()) throw new Error('Ce code existe déjà. Réessaie.');
