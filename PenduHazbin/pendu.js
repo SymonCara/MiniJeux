@@ -17,10 +17,8 @@ function soloGame() {
 function render() {
   $('room').hidden = !code;
   $('roomLabel').textContent = code ? 'Salon ' + code : '';
-  $('replay').hidden = true;
-  $('replay').disabled = busy;
 
-  $('victory').hidden = true;
+  $('roundResult').hidden = true;
   $('word').hidden = false;
   $('letters').hidden = false;
   const game = duo ? room : solo;
@@ -39,14 +37,15 @@ function render() {
   const {errors, won, ended} = round(answer, game.guesses);
   document.querySelectorAll('.hangman-part').forEach((part, index) => part.classList.toggle('visible', index < errors));
   const waiting = duo && !game.guest;
-  const victory = won && !waiting;
-  $('victory').hidden = !victory;
-  $('victoryWord').textContent = victory ? answer : '';
-  $('victoryReplay').disabled = busy;
-  $('word').hidden = victory;
-  $('letters').hidden = victory;
-  $('replay').hidden = !ended || waiting || victory;
-  if (ended && !waiting) {
+  const finished = ended && !waiting;
+  $('roundResult').hidden = !finished;
+  $('roundResult').classList.toggle('is-defeat', finished && !won);
+  $('resultTitle').textContent = won ? 'Victoire !' : 'Défaite';
+  $('resultWord').textContent = finished ? answer : '';
+  $('replay').disabled = busy;
+  $('word').hidden = finished;
+  $('letters').hidden = finished;
+  if (finished) {
     const player = duo && game.guest === online.uid ? 1 : 0;
     const points = [...game.guesses].filter((letter, index) =>
       answer.includes(letter) && (!duo || index % 2 === player)
@@ -57,7 +56,7 @@ function render() {
   $('theme').textContent = game.category < 0 ? 'Difficile · Catégorie cachée' : Object.keys(words)[game.category];
   $('remaining').textContent = Math.max(0, 8-errors) + ' erreurs restantes';
   $('notice').textContent = waiting ? 'En attente du deuxième joueur.' : ended
-    ? (won ? 'Mot trouvé !' : 'Partie perdue. Le mot était '+answer+'.')
+    ? (won ? 'Mot trouvé !' : 'Partie perdue.')
     : (myTurn ? 'Choisis une lettre.' : 'Au tour de ton partenaire.');
   for (const part of answer.split(' ')) {
     const item = document.createElement('span');
@@ -106,7 +105,7 @@ try {
   words = await response.json();
   if (duo) $('back').href = './pendu.html?mode=duo';
   soloGame();
-  $('victoryReplay').onclick = $('replay').onclick = () => {
+  $('replay').onclick = () => {
     if (duo) location.assign($('back').href);
     else { soloGame(); render(); }
   };
